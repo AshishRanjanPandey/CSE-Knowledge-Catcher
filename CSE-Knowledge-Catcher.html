@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>💻 CSE Knowledge Catcher</title>
+
+<style>
+    body {
+        margin: 0;
+        font-family: "Segoe UI", sans-serif;
+        background: linear-gradient(135deg,#020412,#0c1433);
+        color: white;
+        overflow: hidden;
+        text-align: center;
+    }
+
+    #gameArea {
+        width: 100vw;
+        height: 100vh;
+        position: relative;
+        display: none;
+    }
+
+    .item {
+        font-size: 22px; /* Smaller */
+        position: absolute;
+        top: -60px;
+        pointer-events: none;
+        user-select: none;
+        padding: 5px 10px;
+        border-radius: 8px;
+        background: rgba(0,255,200,0.1);
+        border: 1px solid rgba(0,255,200,0.4);
+        backdrop-filter: blur(2px);
+        box-shadow: 0 0 10px rgba(0,255,200,0.3);
+        transition: transform 0.15s;
+    }
+
+    #basket {
+        width: 170px;
+        height: 50px;
+        background: #00ffd5;
+        border: 3px solid #003333;
+        color: #000;
+        font-size: 20px;
+        font-weight: bold;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        border-radius: 16px;
+        position: absolute;
+        bottom: 35px;
+        left: calc(50% - 85px);
+        text-shadow: 1px 1px 1px #fff;
+        box-shadow: 0px 0px 15px #00ffd5;
+        transition: transform 0.2s;
+    }
+
+    #basket:hover { transform: scale(1.05); }
+
+    #startScreen, #gameOverScreen {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 80%;
+    }
+
+    button {
+        padding: 12px 25px;
+        font-size: 20px;
+        border: none;
+        border-radius: 10px;
+        cursor: pointer;
+        margin-top: 15px;
+        background: linear-gradient(90deg,#00ffd5,#3ba6ff);
+        color: #001;
+        font-weight: bold;
+        box-shadow: 0px 0px 12px #00ffd5;
+        transition: 0.3s;
+    }
+
+    button:hover {
+        transform: scale(1.07);
+        box-shadow: 0px 0px 20px #00ffe0;
+    }
+
+    #info {
+        position: absolute;
+        top: 10px;
+        width: 100%;
+        font-size: 22px;
+        font-weight: bold;
+        text-shadow: 0px 0px 10px #00ffd5;
+    }
+
+    #target {
+        color: #32ffe0;
+        font-weight: bold;
+        font-size: 28px;
+    }
+   
+
+</style>
+</head>
+<body>
+
+<div id="startScreen">
+    <h1 style="color:black">💻 CSE Knowledge Catcher 🎮</h1>
+    <p>Move basket with <b>Left/Right Arrow keys</b> or <b>Mouse/Touch</b>.</p>
+    <p>Catch items related to the displayed subject. Wrong catch removes a life!</p>
+    <button onclick="startGame()">Start Game 🚀</button>
+</div>
+
+<div id="gameArea">
+    <div id="info">
+        Subject: <span id="target"></span> |
+        Score: <span id="score">0</span> |
+        Lives: <span id="lives">5</span>
+    </div>
+    <div id="basket">📥 Collector</div>
+</div>
+
+<div id="gameOverScreen" style="display:none;">
+    <h1 style="color:red">❌ Game Over</h1>
+    <p style="color:black">Your Score: <span id="finalScore"></span></p>
+    <button onclick="restartGame()">Restart 🔄</button>
+</div>
+
+<script>
+const subjects = {
+    "DSA": ["📦 Stack", "📚 Array", "🧵 Linked List"],
+    "OS": ["🧠 Process", "🔧 Kernel", "📂 File System"],
+    "DBMS": ["🗄 SQL", "📁 Table", "🔑 Primary Key"],
+    "Networking": ["🌐 Packet", "📡 Router", "🛜 IP"],
+    "AI/ML": ["🤖 Model", "📊 Data", "🧠 Neural Net"]
+};
+
+let score = 0, lives = 5, basket, game, running = false;
+let baseSpeed = 55, speedMultiplier = 1;
+let items = [], lastSpawn = 0, spawnInterval = 950, lastFrame = 0;
+let targetSubject = null;
+
+function randomFrom(arr) { return arr[Math.floor(Math.random()*arr.length)]; }
+
+function pickSubject(){
+    targetSubject = randomFrom(Object.keys(subjects));
+    document.getElementById("target").innerText = targetSubject;
+}
+
+function spawnItem(){
+    const item = document.createElement("div");
+    item.className = "item";
+    const all = Object.values(subjects).flat();
+    item.textContent = randomFrom(all);
+
+    let x = Math.random()*(window.innerWidth-200)+50;
+    item.style.left = x+"px";
+
+    game.appendChild(item);
+
+    items.push({text:item.textContent, el:item, y:-60, speed:(baseSpeed*Math.random()+50)});
+}
+
+function updateHUD(){
+    document.getElementById("score").innerText = score;
+    document.getElementById("lives").innerText = lives;
+}
+
+function endGame(){
+    running=false;
+    items.forEach(i=>i.el.remove());
+    items=[];
+    document.getElementById("finalScore").innerText=score;
+    game.style.display="none";
+    document.getElementById("gameOverScreen").style.display="block";
+}
+
+function loop(now){
+    if(!running) return;
+    let dt=Math.min(30,now-lastFrame)/1000;
+    lastFrame=now;
+
+    if(now-lastSpawn>spawnInterval){
+        spawnItem();
+        lastSpawn=now;
+        spawnInterval=Math.max(350,spawnInterval-10);
+    }
+
+    let basketRect=basket.getBoundingClientRect();
+
+    for(let i=items.length-1;i>=0;i--){
+        let obj=items[i];
+        obj.y+=obj.speed*speedMultiplier*dt;
+        obj.el.style.top=obj.y+"px";
+
+        let rect=obj.el.getBoundingClientRect();
+
+        if(rect.bottom>=basketRect.top && rect.left<basketRect.right && rect.right>basketRect.left){
+            if(subjects[targetSubject].includes(obj.text)) score++;
+            else lives--;
+
+            obj.el.remove();
+            items.splice(i,1);
+            pickSubject();
+            updateHUD();
+        }
+
+        if(obj.y>window.innerHeight){
+            obj.el.remove();
+            items.splice(i,1);
+        }
+    }
+
+    if(lives<=0) return endGame();
+
+    speedMultiplier+=0.001;
+    requestAnimationFrame(loop);
+}
+
+function startGame(){
+    basket=document.getElementById("basket");
+    game=document.getElementById("gameArea");
+    document.getElementById("startScreen").style.display="none";
+    game.style.display="block";
+    running=true;
+    pickSubject();
+    lastSpawn=performance.now();
+    lastFrame=lastSpawn;
+    requestAnimationFrame(loop);
+}
+
+function restartGame(){ location.reload(); }
+
+document.addEventListener("mousemove", e=>{
+    if(!running) return;
+    basket.style.left=(e.clientX-basket.offsetWidth/2)+"px";
+});
+
+document.addEventListener("keydown", e=>{
+    let step=40;
+    if(e.key==="ArrowLeft") basket.style.left=(basket.offsetLeft-step)+"px";
+    if(e.key==="ArrowRight") basket.style.left=(basket.offsetLeft+step)+"px";
+});
+</script>
+</body>
+</html>
